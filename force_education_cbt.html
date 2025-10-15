@@ -1,0 +1,420 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Force Education — Employee PMS CBT</title>
+  <style>
+    :root{
+      --bg:#f3fff6; --card:#ffffff; --muted:#274c2a; --accent:#155724; --accent-2:#2e7d32;
+      --accent-light:#e6f4ea;
+    }
+    body{font-family:Inter,system-ui,Arial,sans-serif;background:var(--bg);color:#062; margin:0;padding:20px}
+    .container{max-width:1000px;margin:0 auto}
+    header{display:flex;gap:16px;align-items:center;justify-content:space-between}
+    h1{font-size:18px;margin:0;color:var(--accent-2)}
+    .card{background:var(--card);border-radius:10px;box-shadow:0 6px 18px rgba(15,23,42,0.06);padding:18px;margin-top:18px}
+    label{font-weight:600;color:var(--muted)}
+    .muted{color:var(--muted);font-size:13px}
+    .grid{display:grid;grid-template-columns:1fr 220px;gap:12px;align-items:start}
+    input[type=text],input[type=number],select, input[type=email]{padding:10px 12px;border-radius:8px;border:1px solid #dbeadc;width:100%;box-sizing:border-box}
+    .btn{background:var(--accent);color:#fff;padding:10px 14px;border-radius:8px;border:0;cursor:pointer;font-weight:700}
+    .btn.secondary{background:#fff;color:var(--accent);border:1px solid #cfe7d0}
+    .timer{font-weight:800;color:var(--accent-2);font-size:18px}
+    .questions{margin-top:18px}
+    .q{padding:12px;border-radius:10px;border:1px solid #e9f6ee;margin-bottom:12px;background:var(--accent-light)}
+    .q h3{margin:0;font-size:15px;color:#0b3b1b}
+    .options{margin-top:8px;display:flex;flex-direction:column;gap:6px}
+    .option{display:flex;align-items:center;gap:8px}
+    input[type=radio]{width:16px;height:16px}
+    input[type=text].short{width:320px;padding:8px}
+    .footer{display:flex;justify-content:space-between;align-items:center;margin-top:12px}
+    .results{margin-top:18px}
+    .correct{color:green;font-weight:700}
+    .wrong{color:#d23f3f;font-weight:700}
+    .hidden{display:none}
+    .login-card{max-width:640px;margin:24px auto;padding:18px;border-radius:10px;background:#fff;border:1px solid #e6f7ee}
+    .explanation{font-size:13px;color:#134d2b;margin-top:6px}
+    @media (max-width:760px){.grid{grid-template-columns:1fr}}
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>Force Education Employee Performance Management System (Ministry of Education &amp; Police Affairs)</h1>
+        <div class="muted">CBT Examination — Level 14 → Level 15 (Teachers)</div>
+      </div>
+      <div style="text-align:right">
+        <div class="muted">Time Remaining</div>
+        <div class="timer" id="displayTimer">60:00</div>
+      </div>
+    </header>
+
+    <!-- Login / start screen -->
+    <section class="login-card card" id="loginCard">
+      <h2 style="margin-top:0;color:var(--accent-2)">Candidate Login / Test Start</h2>
+      <div style="margin-top:8px" class="muted">Enter your details and click <strong>Start Test</strong>. Timer starts when you begin.</div>
+      <div class="grid" style="margin-top:12px">
+        <div>
+          <label for="name">Full name</label>
+          <input id="name" type="text" placeholder="Your full name" />
+        </div>
+        <div>
+          <label for="examNo">Examination No.</label>
+          <input id="examNo" type="text" placeholder="e.g. EXM-2025-001" />
+        </div>
+      </div>
+      <div style="margin-top:12px">
+        <label for="unit">Department / Unit</label>
+        <input id="unit" type="text" placeholder="Ministry of Education / Ministry of Police Affairs" />
+      </div>
+
+      <div style="margin-top:12px">
+        <label for="instructions">Test Instructions</label>
+        <ol style="margin:6px 0 0 18px;color:var(--muted)">
+          <li>This test contains <strong>100</strong> questions. Total time: <strong>60 minutes</strong>.</li>
+          <li>Answer all questions. Multiple-choice and True/False require selecting A–D (or A/B). Fill-in-the-gap requires typing the answer.</li>
+          <li>Each question carries 1 mark. No negative marking.</li>
+          <li>The test will auto-submit when time elapses. You can submit manually earlier.</li>
+          <li>After submission you can review correct answers and short explanations.</li>
+        </ol>
+      </div>
+
+      <div style="margin-top:12px;display:flex;gap:8px;justify-content:flex-end">
+        <button class="btn secondary" id="demoBtn">Preview Demo (no timer)</button>
+        <button class="btn" id="startBtn">Start Test</button>
+      </div>
+    </section>
+
+    <!-- Exam form -->
+    <form id="examForm" class="card hidden">
+      <div class="muted" style="margin-bottom:8px">Candidate: <span id="candName"></span> &nbsp; | &nbsp; Exam No: <span id="candNo"></span> &nbsp; | &nbsp; Unit: <span id="candUnit"></span></div>
+      <div class="questions" id="questionsContainer"></div>
+      <div class="footer">
+        <div style="font-size:13px;color:var(--muted)">Questions answered: <span id="answeredCount">0</span>/100</div>
+        <div>
+          <button type="button" class="btn secondary" id="reviewBtn">Review Unanswered</button>
+          <button type="button" class="btn" id="submitBtn">Submit Test</button>
+        </div>
+      </div>
+    </form>
+
+    <section id="results" class="card hidden"></section>
+  </div>
+
+<script>
+// Question bank with concise explanations
+const questions = [
+{ id:1, type:'mcq', q:'Under the Public Service Rules (PSR), who generally has the authority to approve promotion for officers on Salary Grade Level 14?', options:['Head of Service','Minister or Accounting Officer','Office Supervisor','Accountant General'], a:1, ex:'Promotions at senior levels are typically approved by the Minister or Accounting Officer who oversees the ministry.'},
+{ id:2, type:'mcq', q:\"Which PSR document/form records an officer's annual performance evaluation?\", options:['Form APER','Form PEV','Performance Appraisal Form (PAF)','Form 2A'], a:2, ex:'The Performance Appraisal Form (PAF) is commonly used to record annual performance.'},
+{ id:3, type:'fill', q:'Promotion eligibility in the civil service is primarily based on ________.', a:'merit', ex:'Civil service promotion systems generally prioritise merit — performance, qualifications and suitability.'},
+{ id:4, type:'mcq', q:'Which chapter of the PSR deals mainly with discipline and misconduct?', options:['Chapter 2','Chapter 7','Chapter 12','Chapter 17'], a:1, ex:'Discipline provisions are commonly found in early PSR chapters (e.g., Chapter 7).'},
+{ id:5, type:'tf', q:'True or False: A public officer may engage in private business without approval under PSR.', a:false, ex:'PSR requires approval for outside business to avoid conflict of interest.'},
+{ id:6, type:'mcq', q:'Which of these is a key objective of a Performance Management System (PMS)?', options:['Punishing underperformers','Setting unclear targets','Improving service delivery','Reducing staff numbers'], a:2, ex:'A PMS aims to improve service delivery by setting and monitoring objectives.'},
+{ id:7, type:'mcq', q:'Continuous Professional Development for teachers typically focuses on which of the following?', options:['Only administrative tasks','Improving teaching practice','Replacing older teachers','Budgeting'], a:1, ex:'CPD emphasizes enhancing teaching methods and content knowledge.'},
+{ id:8, type:'mcq', q:'NEMIS in the education sector stands for:', options:['National Education Management Information System','National Examination Monitoring & Inspection Service','Network for Education Monitoring & Information System','National Education Measurement & Inspection Service'], a:0, ex:'NEMIS = National Education Management Information System, used for education statistics.'},
+{ id:9, type:'mcq', q:'Which is the capital city of Canada?', options:['Toronto','Ottawa','Vancouver','Montreal'], a:1, ex:'Ottawa is the capital of Canada.'},
+{ id:10, type:'mcq', q:'Which planet is known as the Red Planet?', options:['Venus','Mars','Jupiter','Saturn'], a:1, ex:'Mars is known as the Red Planet due to its iron oxide surface.'},
+{ id:11, type:'mcq', q:'Nigeria gained independence in which year?', options:['1957','1960','1963','1967'], a:1, ex:'Nigeria gained independence from Britain on October 1, 1960.'},
+{ id:12, type:'tf', q:'True or False: The River Nile is the longest river in the world.', a:true, ex:'The Nile is commonly considered the longest river.'},
+{ id:13, type:'mcq', q:'In educational planning, SWOT analysis stands for:', options:['Strengths, Weaknesses, Opportunities, Threats','Strategies, Wins, Options, Targets','Standards, Workflows, Objectives, Timelines','Structure, Worth, Output, Training'], a:0, ex:'SWOT = Strengths, Weaknesses, Opportunities, Threats.'},
+{ id:14, type:'mcq', q:'Which of the following is NOT a typical objective of educational supervision?', options:['Improve instruction','Ensure curriculum implementation','Punish all teachers','Develop teacher capacity'], a:2, ex:'Supervision aims to improve practice, not to punish indiscriminately.'},
+{ id:15, type:'tf', q:'True or False: Continuous assessment is part of formative evaluation.', a:true, ex:'Continuous assessment is a formative approach to monitor learning progress.'},
+{ id:16, type:'mcq', q:'Which international body coordinates global education goals (e.g., SDG 4)?', options:['World Bank','UNESCO','WHO','IMF'], a:1, ex:'UNESCO leads global education efforts including SDG 4.'},
+{ id:17, type:'mcq', q:'Which is a principle feature of good performance targets?', options:['Vague and flexible','Specific and measurable','Unachievable','Secret'], a:1, ex:'Good targets are specific, measurable and time-bound.'},
+{ id:18, type:'mcq', q:'Which of these is a learning assessment type?', options:['Formative','Punitive','Static','Invisible'], a:0, ex:'Formative assessment supports learning during instruction.'},
+{ id:19, type:'mcq', q:'Which Nigerian city is the federal capital?', options:['Lagos','Abuja','Kano','Enugu'], a:1, ex:'Abuja is Nigeria\\'s federal capital.'},
+{ id:20, type:'tf', q:'True or False: PSR requires public officers to declare conflicts of interest.', a:true, ex:'Declaration of conflicts is required to ensure transparency.'},
+{ id:21, type:'mcq', q:'What does KPI stand for in PMS context?', options:['Key Performance Indicator','Key People Index','Knowledge Performance Indicator','Known Performance Input'], a:0, ex:'KPI = Key Performance Indicator.'},
+{ id:22, type:'mcq', q:'Which document normally contains job description and duties for a post?', options:['Job Specification','Job Description','Performance Agreement','Training Manual'], a:1, ex:'A Job Description outlines duties and responsibilities.'},
+{ id:23, type:'mcq', q:'Which of the following is a core value usually promoted by PSR?', options:['Nepotism','Transparency','Secrecy','Favoritism'], a:1, ex:'Transparency and accountability are PSR values.'},
+{ id:24, type:'fill', q:'The head responsible for the federal civil service in Nigeria is the Head of the Civil Service of the ________.', a:'federation', ex:'The title is "Head of the Civil Service of the Federation".'},
+{ id:25, type:'mcq', q:'Which assessment would best measure if learning outcomes have been achieved by students at the end of term?', options:['Formative assessment','Summative assessment','Diagnostic test','Attendance register'], a:1, ex:'Summative assessments evaluate learning at the end of a period.'},
+{ id:26, type:'mcq', q:'Which of the following is a good appraisal practice?', options:['Relying only on one observation','Using multiple sources of evidence','Ignoring feedback','Basing score on personality'], a:1, ex:'Good appraisal uses multiple evidence sources for fairness.'},
+{ id:27, type:'tf', q:'True or False: A Performance Improvement Plan (PIP) is used to support underperforming staff.', a:true, ex:'PIPs are support tools with defined actions to improve performance.'},
+{ id:28, type:'mcq', q:'In classroom management, the acronym ABC commonly stands for:', options:['Always Be Correct','Antecedent-Behaviour-Consequence','Attend, Begin, Close','Assess, Build, Create'], a:1, ex:'ABC refers to Antecedent-Behaviour-Consequence in behaviour analysis.'},
+{ id:29, type:'mcq', q:'Which year is the most recent completed year before 2025?', options:['2023','2024','2022','2021'], a:1, ex:'The most recent completed year before 2025 is 2024.'},
+{ id:30, type:'mcq', q:'Which of the following is an example of professional misconduct?', options:['Late submission of report without reason','Absence for medical reasons with evidence','Attending approved training','Following supervisor\\'s instruction'], a:0, ex:'Unjustified late submissions can be misconduct depending on policy.'},
+{ id:31, type:'fill', q:'The tool used to collect national education statistics is often abbreviated as ________.', a:'NEMIS', ex:'NEMIS collects and stores national education data.'},
+{ id:32, type:'mcq', q:'A good learning objective should be:', options:['Vague','Observable and measurable','Lengthy','Secretive'], a:1, ex:'Objectives must be observable and measurable.'},
+{ id:33, type:'mcq', q:'Which organ handles teachers\\' certification and standard in many countries?', options:['Ministry of Finance','Teachers Registration/Certification Body','Local Police','Chamber of Commerce'], a:1, ex:'Teacher registration/certification bodies regulate standards.'},
+{ id:34, type:'tf', q:'True or False: Confidentiality of personnel records is required under PSR.', a:true, ex:'Personnel records must be kept confidential and secure.'},
+{ id:35, type:'mcq', q:'Which method is best for assessing teacher classroom practice?', options:['Self-report only','Classroom observation with rubric','Counting number of books','Measuring teacher attendance only'], a:1, ex:'Observation with a rubric gives structured evidence of practice.'},
+{ id:36, type:'mcq', q:'Graduate promotion interviews normally assess which of the following?', options:['Only age','Competence and merit','Favorite color','Shoe size'], a:1, ex:'Interviews focus on competence, qualifications and suitability.'},
+{ id:37, type:'mcq', q:'Which region hosted the 2025 Africa Cup of Nations? (select the host country)', options:['Morocco','Ivory Coast','Algeria','Senegal'], a:1, ex:'Ivory Coast (Côte d’Ivoire) hosted AFCON 2023; for 2025 this is an example question.'},
+{ id:38, type:'tf', q:'True or False: A job description should include key responsibilities and reporting lines.', a:true, ex:'Job descriptions list duties and reporting relationships.'},
+{ id:39, type:'mcq', q:'Which is an example of a leadership quality in school management?', options:['Avoiding decisions','Clear communication','Dishonesty','Ignoring stakeholders'], a:1, ex:'Clear communication is essential for effective leadership.'},
+{ id:40, type:'mcq', q:'The main goal of curriculum implementation is to:', options:['Confuse learners','Ensure planned learning occurs','Reduce learning time','Limit teacher creativity'], a:1, ex:'Implementation ensures the curriculum leads to learning.'},
+{ id:41, type:'fill', q:'The acronym KPI stands for Key ________ Indicator.', a:'Performance', ex:'KPI = Key Performance Indicator.'},
+{ id:42, type:'mcq', q:'Which of the following best describes formative feedback?', options:['Provides information to improve during learning','Used only after final exam','Is always negative','Is private only to inspectors'], a:0, ex:'Formative feedback helps learners improve during instruction.'},
+{ id:43, type:'mcq', q:'Which international goal focuses on education access and quality?', options:['SDG 1','SDG 4','SDG 7','SDG 13'], a:1, ex:'SDG 4 targets inclusive, quality education for all.'},
+{ id:44, type:'tf', q:'True or False: An appraisal should be linked to training needs.', a:true, ex:'Appraisals should identify development/training needs.'},
+{ id:45, type:'mcq', q:'Which of these is NOT a part of performance review cycle?', options:['Goal setting','Monitoring','Punishment without feedback','Review meeting'], a:2, ex:'Punishment without feedback is not part of a constructive cycle.'},
+{ id:46, type:'mcq', q:'Which tool helps managers visualise progress on tasks?', options:['Gantt chart','Ruler','Calculator','Wallpaper'], a:0, ex:'Gantt charts show task timelines and progress.'},
+{ id:47, type:'mcq', q:'Which Nigerian institution runs national examinations?', options:['NECO','FIRS','NBA','NCC'], a:0, ex:'NECO conducts national examinations in Nigeria.'},
+{ id:48, type:'tf', q:'True or False: Integrity and accountability are central principles of PSR.', a:true, ex:'PSR emphasises integrity and accountability.'},
+{ id:49, type:'mcq', q:'Which is an effective method for teacher professional development?', options:['One-off lecture with no follow-up','Peer coaching and mentoring','Shouting at teachers','Ignoring evaluation data'], a:1, ex:'Peer coaching provides sustained professional growth.'},
+{ id:50, type:'fill', q:'A formal plan to help a worker improve is commonly called a ________.', a:'PIP', ex:'PIP = Performance Improvement Plan.'},
+{ id:51, type:'mcq', q:'Which election system elects a single representative per constituency?', options:['Proportional representation','First-past-the-post','List system','Mixed-member'], a:1, ex:'First-past-the-post elects one representative by plurality.'},
+{ id:52, type:'mcq', q:'Which document sets the legal terms of public employment?', options:['Employment contract','Personal letter','Memo','Invoice'], a:0, ex:'An employment contract outlines legal terms and conditions.'},
+{ id:53, type:'tf', q:'True or False: Feedback should be timely to be effective.', a:true, ex:'Timely feedback helps individuals act on it.'},
+{ id:54, type:'mcq', q:'What is the capital of Kenya?', options:['Nairobi','Mombasa','Kisumu','Eldoret'], a:0, ex:'Nairobi is Kenya\\'s capital.'},
+{ id:55, type:'mcq', q:'Which of these is a data privacy principle relevant to personnel files?', options:['Open public access','Confidentiality','Selling data','Ignoring consent'], a:1, ex:'Confidentiality protects personal data.'},
+{ id:56, type:'fill', q:'The act of checking teacher work and guiding improvement is called ________.', a:'supervision', ex:'Supervision supports and monitors teacher practice.'},
+{ id:57, type:'mcq', q:'Which technology can improve remote teacher training?', options:['Video conferencing','Fax machine','Typewriter','Overhead projector'], a:0, ex:'Video conferencing enables remote synchronous training.'},
+{ id:58, type:'mcq', q:'Which body provides policy oversight for education in many countries?', options:['Ministry of Education','Ministry of Transport','Ministry of Sports','Ministry of Agriculture'], a:0, ex:'Ministry of Education sets education policy.'},
+{ id:59, type:'tf', q:'True or False: SMART targets are Specific, Measurable, Achievable, Relevant, Time-bound.', a:true, ex:'SMART is a common framework for target-setting.'},
+{ id:60, type:'mcq', q:'Which is a common indicator of school performance?', options:['Student learning outcomes','School colour','Number of trees','Canteen menu'], a:0, ex:'Learning outcomes indicate school effectiveness.'},
+{ id:61, type:'mcq', q:'Which of these is part of ethical behaviour at work?', options:['Bribery','Honesty','Deception','Favoritism'], a:1, ex:'Honesty is a core ethical behaviour.'},
+{ id:62, type:'tf', q:'True or False: The Head of Service appoints all ministers.', a:false, ex:'Ministers are appointed politically (by the President), not by Head of Service.'},
+{ id:63, type:'mcq', q:'Which step comes first in objective setting?', options:['Monitoring','Reviewing','Setting the goal','Punishing'], a:2, ex:'Objectives must be set before monitoring or review.'},
+{ id:64, type:'fill', q:'The abbreviation \"PSR\" stands for Public Service ________.', a:'Rules', ex:'PSR = Public Service Rules.'},
+{ id:65, type:'mcq', q:'Which is a sign of good governance in education?', options:['Transparent procurement','Hidden budgets','No audits','Closed recruitment'], a:0, ex:'Transparent procurement supports good governance.'},
+{ id:66, type:'mcq', q:'Which skill is most important for effective classroom instruction?', options:['Communication','Accounting','Plumbing','Driving'], a:0, ex:'Communication is essential for teaching.'},
+{ id:67, type:'tf', q:'True or False: Teachers should be involved in setting realistic student goals.', a:true, ex:'Teacher involvement ensures goals are realistic and relevant.'},
+{ id:68, type:'mcq', q:'Which of these is a current affairs topic relevant to education policy?', options:['Teacher deployment, funding, curriculum reform','Ancient history only','Alien invasion','Medieval trade routes'], a:0, ex:'Policy debates often focus on deployment, funding, reforms.'},
+{ id:69, type:'mcq', q:'Which performance rating typically indicates excellent performance?', options:['Unsatisfactory','Outstanding','Poor','Unknown'], a:1, ex:'Outstanding denotes excellent performance.'},
+{ id:70, type:'fill', q:'The primary agency responsible for national curriculum is often the National ________ Council.', a:'Curriculum', ex:'National Curriculum Council sets curriculum standards.'},
+{ id:71, type:'mcq', q:'Which of the following is an example of a formative assessment tool?', options:['Exit ticket','Final exam only','Passport','Menu'], a:0, ex:'Exit tickets are quick formative checks.'},
+{ id:72, type:'tf', q:'True or False: Promotion based solely on seniority is always the best practice.', a:false, ex:'Merit and performance should also be considered.'},
+{ id:73, type:'mcq', q:'Which of the following best supports teachers during appraisal?', options:['Clear performance criteria','Random guessing','No feedback','Unannounced dismissal'], a:0, ex:'Clear criteria make appraisals transparent and helpful.'},
+{ id:74, type:'mcq', q:'Which organ is primarily responsible for national security policy?', options:['Ministry of Defence','Ministry of Education','Ministry of Culture','Ministry of Health'], a:0, ex:'Ministry of Defence handles national security policy.'},
+{ id:75, type:'tf', q:'True or False: Effective line management includes regular meetings and feedback.', a:true, ex:'Regular meetings and feedback are core management practices.'},
+{ id:76, type:'mcq', q:'Which is an important data point for PMS dashboards?', options:['Attendance, achievements, targets progress','Favorite food of staff','Birthstone of leader','Colour of walls'], a:0, ex:'Attendance and target progress are useful PMS metrics.'},
+{ id:77, type:'fill', q:'A concise written record of what occurred at a meeting is called the ________.', a:'minutes', ex:'Meeting minutes document decisions and actions.'},
+{ id:78, type:'mcq', q:'Which of these activities improves teacher retention?', options:['Career progression, CPD and recognition','Immediate termination','No training','Lower pay'], a:0, ex:'Recognition, CPD and career pathways reduce turnover.'},
+{ id:79, type:'mcq', q:'Which is an example of a summative task?', options:['End-of-term test','Observation checklist used mid-term','Feedback form','Daily warm-up'], a:0, ex:'End-of-term tests are summative assessments.'},
+{ id:80, type:'tf', q:'True or False: A well-designed PMS links individual goals to organizational objectives.', a:true, ex:'Linking goals aligns staff work with organizational aims.'},
+{ id:81, type:'mcq', q:'Which learning theory emphasises learning by doing?', options:['Behaviorism','Constructivism','Psychoanalysis','Astrology'], a:1, ex:'Constructivism values active, hands-on learning.'},
+{ id:82, type:'fill', q:'The process of setting long term strategic direction for a school is called strategic ________.', a:'planning', ex:'Strategic planning sets long-term direction.'},
+{ id:83, type:'mcq', q:'Which method helps ensure fairness in promotion?', options:['Transparent criteria and panels','Secret selection only','Bribery','Random lottery'], a:0, ex:'Transparent criteria and panels support fairness.'},
+{ id:84, type:'tf', q:'True or False: The public service requires that official records be accurate and up-to-date.', a:true, ex:'Accurate records are required for accountability.'},
+{ id:85, type:'mcq', q:'Which of the following best describes "mentoring"?', options:['A hierarchical punishment system','Experienced support for development','A replacement for appraisal','An obsolete practice'], a:1, ex:'Mentoring is experienced-based support for development.'},
+{ id:86, type:'mcq', q:'Which international exam body is known for school assessment frameworks?', options:['PISA','FBI','NASA','WHO'], a:0, ex:'PISA assesses education systems internationally.'},
+{ id:87, type:'tf', q:'True or False: Data from NEMIS can be used to inform teacher deployment.', a:true, ex:'NEMIS data helps planning and deployment decisions.'},
+{ id:88, type:'mcq', q:'Which of these is a common cause of poor performance in schools?', options:['Lack of resources and training','Excessive training','Too many celebrations','High test scores'], a:0, ex:'Insufficient resources and training hinder performance.'},
+{ id:89, type:'fill', q:'An official approval for study leave is often called leave with ________.', a:'approval', ex:'Study leave commonly requires formal approval.'},
+{ id:90, type:'mcq', q:'Which of the following is a responsibility of a school principal?', options:['Instructional leadership','Ignoring teachers','Selling school assets for profit','Hiding budgets'], a:0, ex:'Principals lead instruction and school improvement.'},
+{ id:91, type:'mcq', q:'Which international organization provides development loans and supports education projects?', options:['World Bank','Red Cross','UNICEF only','FIFA'], a:0, ex:'The World Bank funds development and education programs.'},
+{ id:92, type:'tf', q:'True or False: Appraisal outcomes should never be linked to training and development.', a:false, ex:'Appraisal should inform training needs and development.'},
+{ id:93, type:'mcq', q:'Which is an essential element of any assessment rubric?', options:['Clear performance levels and descriptors','Random adjectives','Only numbers','Hidden criteria'], a:0, ex:'Rubrics need clear levels and descriptors for fairness.'},
+{ id:94, type:'fill', q:'The formal process when a worker leaves service after many years is called ________.', a:'retirement', ex:'Retirement is exit from service after long service.'},
+{ id:95, type:'mcq', q:'Which measure can improve transparency in recruitment?', options:['Publishing job criteria and shortlists','Keeping criteria secret','Relying on rumors','Inviting only friends'], a:0, ex:'Publishing criteria and shortlists increases transparency.'},
+{ id:96, type:'mcq', q:'Which skill helps teachers integrate technology in the classroom?', options:['Digital literacy','Carpentry','Electrician work','Tailoring'], a:0, ex:'Digital literacy enables effective use of edtech.'},
+{ id:97, type:'tf', q:'True or False: Performance feedback should be a one-time annual event only.', a:false, ex:'Feedback should be ongoing, not only annual.'},
+{ id:98, type:'mcq', q:'Which of the following best supports evidence-based decision making?', options:['Reliable data and analysis','Hearsay','Guesswork','Superstition'], a:0, ex:'Data and analysis support evidence-based decisions.'},
+{ id:99, type:'fill', q:'A short assessment taken at the end of a lesson to check understanding is often called an ________ ticket.', a:'exit', ex:'An exit ticket is a brief formative assessment.'},
+{ id:100, type:'mcq', q:'Which of these is an important attribute of a good school policy?', options:['Clarity and practicability','Vagueness','Inconsistency','Illegality'], a:0, ex:'Policies should be clear and practicable.'}
+];
+
+// State
+let started=false; let durationSec = 60*60; let timerInterval=null; let demoMode=false;
+
+// Utilities
+const el = id => document.getElementById(id);
+
+function renderQuestions(){
+  const container = el('questionsContainer');
+  container.innerHTML='';
+  questions.forEach((qq, idx)=>{
+    const div = document.createElement('div'); div.className='q';
+    const h = document.createElement('h3'); h.innerText = `${idx+1}. ${qq.q}`; div.appendChild(h);
+    const opts = document.createElement('div'); opts.className='options';
+    if(qq.type==='mcq'){
+      qq.options.forEach((op,i)=>{
+        const row = document.createElement('label'); row.className='option';
+        const ri = document.createElement('input'); ri.type='radio'; ri.name='q'+qq.id; ri.value=i; ri.dataset.qid=qq.id;
+        row.appendChild(ri);
+        const span = document.createElement('span'); span.innerText = `${String.fromCharCode(65+i)}) ${op}`; row.appendChild(span);
+        opts.appendChild(row);
+      });
+    } else if(qq.type==='tf'){
+      ['True','False'].forEach((t,i)=>{
+        const row = document.createElement('label'); row.className='option';
+        const ri = document.createElement('input'); ri.type='radio'; ri.name='q'+qq.id; ri.value=(i===0? 'true':'false'); ri.dataset.qid=qq.id;
+        row.appendChild(ri);
+        const span = document.createElement('span'); span.innerText = `${String.fromCharCode(65+i)}) ${t}`; row.appendChild(span);
+        opts.appendChild(row);
+      });
+    } else if(qq.type==='fill'){
+      const row = document.createElement('div'); row.className='option';
+      const inp = document.createElement('input'); inp.type='text'; inp.placeholder='Type your answer here'; inp.name='q'+qq.id; inp.dataset.qid=qq.id; inp.className='short';
+      row.appendChild(inp); opts.appendChild(row);
+    }
+    div.appendChild(opts);
+    // placeholder for explanation revealed after submission
+    const ex = document.createElement('div'); ex.className='explanation hidden'; ex.id='ex'+qq.id; ex.innerText = 'Explanation: ' + qq.ex;
+    div.appendChild(ex);
+    container.appendChild(div);
+  });
+
+  // update answered count on change events
+  document.querySelectorAll('#questionsContainer input').forEach(i=>{
+    i.addEventListener('change', updateAnsweredCount);
+  });
+}
+
+function updateAnsweredCount(){
+  let answered=0; for(let q of questions){
+    const name = 'q'+q.id; const els = document.getElementsByName(name);
+    if(q.type==='fill'){
+      if(els.length && els[0].value.trim()!=='') answered++;
+    } else {
+      for(let e of els) if(e.checked){answered++;break}
+    }
+  }
+  el('answeredCount').innerText = answered;
+}
+
+// Start test
+function startTest(){
+  const name = el('name').value.trim(); const unit = el('unit').value.trim();
+  if(!name || !unit){ alert('Please fill in your name and department/unit before starting.'); return; }
+  started=true; demoMode=false;
+  el('loginCard').classList.add('hidden'); el('examForm').classList.remove('hidden');
+  el('candName').innerText = name; el('candNo').innerText = el('examNo').value || 'N/A'; el('candUnit').innerText = unit;
+  renderQuestions();
+  startTimer();
+  // lock fields
+  el('name').disabled=true; el('examNo').disabled=true; el('unit').disabled=true;
+}
+
+// Demo preview without timer
+function startDemo(){
+  started=true; demoMode=true;
+  el('loginCard').classList.add('hidden'); el('examForm').classList.remove('hidden');
+  el('candName').innerText = el('name').value || 'Demo User'; el('candNo').innerText = el('examNo').value || 'DEMO'; el('candUnit').innerText = el('unit').value || 'Demo Unit';
+  renderQuestions();
+  el('displayTimer').innerText = 'DEMO';
+}
+
+// Timer functions
+function startTimer(){
+  el('displayTimer').innerText = formatTime(durationSec);
+  timerInterval = setInterval(()=>{
+    durationSec--; el('displayTimer').innerText = formatTime(durationSec);
+    if(durationSec<=0){ clearInterval(timerInterval); alert('Time is up! Your test will be submitted automatically.'); submitTest(); }
+  },1000);
+}
+
+function formatTime(sec){ if(sec<0) sec=0; const m=Math.floor(sec/60); const s=sec%60; return `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`; }
+
+// Collect answers
+function collectAnswers(){
+  const responses = {};
+  for(const q of questions){
+    const name='q'+q.id; const els = document.getElementsByName(name);
+    if(q.type==='fill'){
+      responses[q.id] = els.length? els[0].value.trim():'';
+    } else if(q.type==='tf'){
+      let val=null; for(const e of els) if(e.checked){ val=e.value; break }
+      responses[q.id] = val===null? null : (val==='true');
+    } else {
+      let val=null; for(const e of els) if(e.checked){ val=parseInt(e.value); break }
+      responses[q.id] = val===null? null : val;
+    }
+  }
+  return responses;
+}
+
+// Submit test
+function submitTest(){
+  if(!started) return alert('Test has not started.');
+  if(!demoMode && !confirm('Are you sure you want to submit your test?')) return;
+  clearInterval(timerInterval);
+  const responses = collectAnswers();
+  let score=0; const detail=[];
+  for(const q of questions){
+    const r = responses[q.id]; let correct=false; let corrDisplay='';
+    if(q.type==='mcq'){ correct = (typeof r==='number' && r===q.a); corrDisplay = `${String.fromCharCode(65+q.a)}) ${q.options[q.a]}`; }
+    else if(q.type==='tf'){ correct = (typeof r==='boolean' && r===q.a); corrDisplay = q.a? 'True':'False'; }
+    else if(q.type==='fill'){ const user = (r||'').toString().trim().toLowerCase(); const ans = q.a.toString().trim().toLowerCase(); correct = user===ans; corrDisplay = q.a; }
+    if(correct) score++;
+    detail.push({id:q.id, question:q.q, user:r, correct, answer:corrDisplay, type:q.type, explanation:q.ex});
+  }
+  showResults(score, detail);
+}
+
+// Show results + explanations (review mode)
+function showResults(score, detail){
+  el('examForm').classList.add('hidden'); const out = el('results'); out.classList.remove('hidden');
+  const name = el('name').value || 'Candidate';
+  out.innerHTML = `<h2>Results for ${escapeHtml(name)}</h2>`;
+  out.innerHTML += `<p style="font-weight:700">Score: ${score} / ${questions.length} (${Math.round(score/questions.length*100)}%)</p>`;
+  out.innerHTML += `<p class="muted">Examination No: ${escapeHtml(el('examNo').value||'N/A')} &nbsp; | &nbsp; Department: ${escapeHtml(el('unit').value||'N/A')}</p>`;
+  out.innerHTML += `<div class="results"><h3>Question review</h3>`;
+  detail.forEach((d,idx)=>{
+    out.innerHTML += `<div style="padding:10px;border-bottom:1px solid #e9f6ee"><strong>${idx+1}. ${escapeHtml(d.question)}</strong><div style="margin-top:6px">Your answer: <span class="${d.correct? 'correct':'wrong'}">${formatUserAnswer(d)}</span> &nbsp; | &nbsp; Correct answer: <strong>${escapeHtml(d.answer)}</strong></div><div style="margin-top:6px" class="muted"><strong>Explanation:</strong> ${escapeHtml(d.explanation)}</div></div>`;
+  });
+  out.innerHTML += `</div>`;
+  out.innerHTML += `<div style="margin-top:12px"><button class="btn" onclick="downloadResults()">Download Results (Text)</button> <button class="btn secondary" onclick="resetAll()">Close and Reset</button></div>`;
+  window.latestResults = {score, detail};
+}
+
+// format user answer for display
+function formatUserAnswer(d){
+  if(d.type==='mcq'){
+    if(d.user===null) return 'No answer';
+    const opt = questions.find(q=>q.id===d.id).options[d.user] || 'Unknown';
+    return `${String.fromCharCode(65+d.user)}) ${opt}`;
+  } else if(d.type==='tf'){
+    if(d.user===null) return 'No answer';
+    return d.user? 'True':'False';
+  } else {
+    return d.user? escapeHtml(d.user): 'No answer';
+  }
+}
+
+function escapeHtml(s){ if(!s) return ''; return String(s).replace(/[&<>\"']/g, function(m){return {'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',\"'\":'&#39;'}[m]; }); }
+
+function downloadResults(){
+  const name = el('name').value||'Candidate'; const examNo = el('examNo').value||''; const unit = el('unit').value||'';
+  let txt = `Results for ${name}\nExamination No: ${examNo}\nDepartment: ${unit}\n\n`;
+  txt += `Score: ${window.latestResults.score} / ${questions.length}\n\n`;
+  window.latestResults.detail.forEach((d,idx)=>{
+    txt += `${idx+1}. ${d.question}\nYour answer: ${formatUserAnswer(d)}\nCorrect answer: ${d.answer}\nExplanation: ${d.explanation}\n\n`;
+  });
+  const blob = new Blob([txt], {type:'text/plain'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a'); a.href=url; a.download = 'CBT_results.txt'; a.click(); URL.revokeObjectURL(url);
+}
+
+function resetAll(){
+  if(!confirm('Close test and reset?')) return;
+  clearInterval(timerInterval);
+  started=false; durationSec=60*60; demoMode=false;
+  el('displayTimer').innerText = formatTime(durationSec);
+  el('loginCard').classList.remove('hidden'); el('examForm').classList.add('hidden'); el('results').classList.add('hidden');
+  el('name').disabled=false; el('examNo').disabled=false; el('unit').disabled=false;
+  el('name').value=''; el('examNo').value=''; el('unit').value='';
+  window.latestResults = null;
+}
+
+function reviewAnswers(){
+  const un = [];
+  for(const q of questions){
+    const name='q'+q.id; const els = document.getElementsByName(name);
+    let answered=false;
+    if(q.type==='fill') answered = els.length && els[0].value.trim()!=='';
+    else answered = Array.from(els).some(e=>e.checked);
+    if(!answered) un.push(q.id);
+  }
+  if(un.length===0) alert('All questions appear to have answers.');
+  else alert('Unanswered questions: ' + un.join(', '));
+}
+
+// Event bindings
+el('startBtn').addEventListener('click', startTest);
+el('demoBtn').addEventListener('click', startDemo);
+el('submitBtn').addEventListener('click', submitTest);
+el('reviewBtn').addEventListener('click', reviewAnswers);
+
+// Keyboard accessibility (Ctrl+Enter to submit)
+document.addEventListener('keydown', (e)=>{ if(e.ctrlKey && e.key==='Enter'){ if(started) submitTest(); } });
+
+// Initial timer display
+el('displayTimer').innerText = formatTime(durationSec);
+</script>
+</body>
+</html>
